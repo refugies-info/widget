@@ -1,14 +1,24 @@
 import { fileURLToPath } from "node:url";
+import { Redis } from "ioredis";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { connectDatabase } from "./db.js";
 import { createDispositifRepository } from "./modules/dispositif/dispositif.repository.js";
 import { createFilterOptionsRepository } from "./modules/filterOptions/filterOptions.repository.js";
+import { createRedisRateLimitStore } from "./modules/rateLimit/rateLimitStore.js";
 import { createKeywordSearch } from "./modules/search/keywordSearch.js";
 import { createWidgetConfigRepository } from "./modules/widgetConfig/widgetConfig.repository.js";
 
 const config = loadConfig();
 const database = await connectDatabase(config.MONGODB_URI);
+// Fails fast rather than queuing: without an answer, the request is let through
+const redis = config.REDIS_URI
+  ? new Redis(config.REDIS_URI, {
+      commandTimeout: 500,
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+    })
+  : undefined;
 const frontDirectory = fileURLToPath(new URL("../front/dist", import.meta.url));
 const app = buildApp(
   { ...config, frontDirectory },
@@ -18,11 +28,15 @@ const app = buildApp(
     dispositifRepository: createDispositifRepository(database.db),
     keywordSearch: createKeywordSearch(config),
     filterOptionsRepository: createFilterOptionsRepository(database.db),
+    rateLimitStore: redis && createRedisRateLimitStore(redis),
   },
 );
 
+redis?.on("error", (error) => app.log.warn({ error }, "[redis]"));
+
 const shutdown = async () => {
   await app.close();
+  redis?.disconnect();
   await database.close();
 };
 process.on("SIGTERM", shutdown);

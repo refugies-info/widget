@@ -25,6 +25,17 @@ A widget is identified by its `publicId`, a random UUID with a unique index, mea
 
 An unknown `publicId` and an `inactive` widget return the same 404. The iframe can only be displayed on the domains listed in the `authorizedDomains` of the widget, through the `Content-Security-Policy: frame-ancestors` header.
 
+## Rate limiting
+
+Two limits apply, per window of one minute:
+
+- **per IP address**, on the page of the iframe and the API, before anything is read. Over it: `429` with `Retry-After` (the iframe gets a small page with a retry link);
+- **per widget**, on its API. Over it, the contents and the filters are served from the cache if it has them, else `429` with `Retry-After`. The config is counted but always answered.
+
+The contents and the filters are cached for 1 minute in the memory of each instance, and kept 10 minutes to be served instead of a `429`. The config is always read, so a change or a deactivation of a widget shows at once; a change of a content takes up to 1 minute (10 over the limit).
+
+The widgets stay online when Redis is down: the limits are then not applied. A wrong `TRUSTED_PROXY_HOPS` either makes all the visitors share one limit (too low) or lets them choose their address (too high). Behind a load balancer, the `run.app` URL must not stay publicly reachable, or its requests have one proxy less.
+
 ## Getting started
 
 Requirements: Node.js 24+, [pnpm](https://pnpm.io) and a MongoDB database holding the `widget_config` collection.
@@ -47,6 +58,11 @@ To work on the front with hot reload, run `pnpm --filter widget-front dev` next 
 | `ALGOLIA_SEARCH_API_KEY` | — (required) | Algolia **search-only** key, never the admin key |
 | `ALGOLIA_INDEX_NAME` | — (required) | Algolia index of the environment (production or staging) |
 | `PORT` | `3000` | Port the server listens on |
+| `RATE_LIMIT_IP_PER_MINUTE` | `300` | Requests per minute of one IP address (a /64 for IPv6), all widgets together |
+| `RATE_LIMIT_WIDGET_PER_MINUTE` | `600` | API requests per minute of one widget, all visitors together |
+| `REDIS_URI` | empty | Redis sharing the counts between the instances. Without it, each instance counts alone |
+| `RATE_LIMIT_SECRET` | random | Key hashing the IP addresses before they are counted. Required with `REDIS_URI` |
+| `TRUSTED_PROXY_HOPS` | `0` | Proxies in front of the server, to read the IP of the visitor in `X-Forwarded-For`: `1` on Cloud Run, `2` behind a load balancer |
 | `HOST` | `0.0.0.0` | Host the server listens on |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
 
@@ -101,6 +117,8 @@ The Cloud Build trigger of each environment runs [`cloudbuild.yaml`](cloudbuild.
 | `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (a read-only user per environment) |
 | `_ALGOLIA_INDEX_VAR` | Secret holding the Algolia index of the environment: the one of the site, `REACT_APP_ALGOLIA_INDEX_STG` or `REACT_APP_ALGOLIA_INDEX_PROD` |
 | `_EDITOR_ORIGINS` | Origin of the editor (`EDITOR_ORIGINS` of the service), e.g. `https://bomo.refugies.info`. Set it here, not on the service: `--set-env-vars` replaces the variables of the service at every deploy |
+| `_TRUSTED_PROXY_HOPS` | `1` by default, `2` once the service is behind a load balancer |
+| `_REDIS_URI_VAR`, `_RATE_LIMIT_SECRET_VAR` | Secrets holding `REDIS_URI` and `RATE_LIMIT_SECRET`, both or none. The service account needs the accessor role on them, and `_VPC_CONNECTOR` must reach Redis |
 | `_REGISTRY_URL`, `_REGISTRY`, `_REGION`, `_SA`, `_VPC_CONNECTOR` | Same as the karfur triggers |
 
 Algolia uses what the site already has: the application id (`_ALGOLIA_APP_ID`, `L9HYT1676M` by default) and the **search-only** key of the client of karfur (`_ALGOLIA_SEARCH_API_KEY_VAR`, `REACT_APP_ALGOLIA_API_KEY` by default). Never use the key of the server of karfur, it can write to the index. The service account of the widget only needs the accessor role on its own MongoDB secret and on these two Algolia secrets.
