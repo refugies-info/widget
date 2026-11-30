@@ -34,6 +34,10 @@ export interface Wording {
   unitHalfDays_other: string;
   noResults: string;
   loadError: string;
+  contentLoadError: string;
+  retry: string;
+  unavailableTitle: string;
+  unavailableText: string;
   filterSearch: string;
   filterLocation: string;
   filterTheme: string;

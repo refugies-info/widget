@@ -6,6 +6,7 @@
   import FilterBar from "./lib/components/FilterBar.svelte";
   import LanguageSelect from "./lib/components/LanguageSelect.svelte";
   import Pagination from "./lib/components/Pagination.svelte";
+  import RetryButton from "./lib/components/RetryButton.svelte";
   import { emptyFilters, enabledFilters, hasSearch, sameFilters } from "./lib/filters.js";
   import { SITE_LANGUAGES } from "./lib/languages.js";
   import { plainText } from "./lib/text.js";
@@ -93,7 +94,9 @@
 
   <section class="results" aria-busy={request.busy}>
     {#if request.state.status === "error"}
-      <EmptyState title={t(locale, "loadError")} />
+      <EmptyState title={t(locale, "loadError")}>
+        <RetryButton {locale} onclick={request.retry} />
+      </EmptyState>
     {:else if request.state.status === "loading"}
       <ul class="grid" aria-hidden="true">
         {#each { length: Math.min(config.pageSize, 8) } as _, index (index)}

@@ -8,8 +8,11 @@ export type RequestState<T> =
 export const useRequest = <T>(request: (signal: AbortSignal) => Promise<T>) => {
   let state = $state.raw<RequestState<T>>({ status: "loading" });
   let busy = $state(true);
+  let attempt = $state(0);
 
   $effect(() => {
+    // Read so that `retry` runs the request again
+    attempt;
     const controller = new AbortController();
     busy = true;
     request(controller.signal)
@@ -33,6 +36,10 @@ export const useRequest = <T>(request: (signal: AbortSignal) => Promise<T>) => {
     },
     get busy() {
       return busy;
+    },
+    retry: () => {
+      state = { status: "loading" };
+      attempt += 1;
     },
   };
 };

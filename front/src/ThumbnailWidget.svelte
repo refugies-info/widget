@@ -3,6 +3,7 @@
   import EmptyState from "./lib/components/EmptyState.svelte";
   import LanguageBar from "./lib/components/LanguageBar.svelte";
   import LanguageSelect from "./lib/components/LanguageSelect.svelte";
+  import RetryButton from "./lib/components/RetryButton.svelte";
   import ThumbnailCard from "./lib/components/ThumbnailCard.svelte";
   import { SITE_LANGUAGES } from "./lib/languages.js";
   import { useRequest } from "./lib/useRequest.svelte.js";
@@ -19,7 +20,9 @@
 
 {#if "error" === request.state.status}
   <main class="widget">
-    <EmptyState title={t(locale, "loadError")} />
+    <EmptyState title={t(locale, "contentLoadError")}>
+      <RetryButton {locale} onclick={request.retry} />
+    </EmptyState>
   </main>
 {:else if request.state.status === "ready"}
   {@const content = request.state.data}
