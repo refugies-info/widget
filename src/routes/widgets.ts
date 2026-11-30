@@ -1,4 +1,5 @@
-import type { FastifyPluginAsync } from "fastify";
+import { createHash } from "node:crypto";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DispositifRepository } from "../modules/dispositif/dispositif.repository.js";
 import {
@@ -7,10 +8,13 @@ import {
 } from "../modules/dispositif/dispositif.visitorFilters.js";
 import { type FilterOptionsRepository } from "../modules/filterOptions/filterOptions.repository.js";
 import { findFilterOptions } from "../modules/filterOptions/filterOptions.service.js";
+import type { WidgetRateLimit } from "../modules/rateLimit/widgetRateLimit.js";
+import type { ResponseCache } from "../modules/responseCache/responseCache.js";
 import type { KeywordSearch } from "../modules/search/keywordSearch.js";
 import { findActiveWidgetConfig } from "../modules/widgetConfig/findActiveWidgetConfig.js";
 import { toPublicWidgetConfig } from "../modules/widgetConfig/widgetConfig.presenter.js";
 import type { WidgetConfigRepository } from "../modules/widgetConfig/widgetConfig.repository.js";
+import type { WidgetConfig } from "../modules/widgetConfig/widgetConfig.schema.js";
 
 const MAX_PAGE = 1000;
 
@@ -31,17 +35,53 @@ export const widgetRoutes: FastifyPluginAsync<{
   dispositifRepository: DispositifRepository;
   keywordSearch: KeywordSearch;
   filterOptionsRepository: FilterOptionsRepository;
+  limitWidget: WidgetRateLimit;
+  responseCache: ResponseCache;
 }> = async (
   app,
-  { widgetConfigRepository, dispositifRepository, keywordSearch, filterOptionsRepository },
+  {
+    widgetConfigRepository,
+    dispositifRepository,
+    keywordSearch,
+    filterOptionsRepository,
+    limitWidget,
+    responseCache,
+  },
 ) => {
   const findActiveWidget = (params: unknown) =>
     findActiveWidgetConfig(widgetConfigRepository, params);
+
+  // Over the limit of the widget, a stale answer is better than none
+  const loadWithinWidgetLimit = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    config: WidgetConfig,
+    query: unknown[],
+    load: () => Promise<unknown>,
+  ) => {
+    const decision = await limitWidget(request);
+    const key = createHash("sha256")
+      .update(JSON.stringify([config, query]))
+      .digest("base64url");
+    const cached = responseCache.get(key);
+    if (cached && (cached.fresh || !decision.allowed)) return cached.value;
+    if (!decision.allowed) {
+      return reply
+        .code(429)
+        .header("Retry-After", decision.retryAfterSeconds)
+        .send({ error: "Too Many Requests" });
+    }
+
+    const value = await load();
+    responseCache.set(key, value);
+    return value;
+  };
 
   app.get("/widgets/:publicId", async (request, reply) => {
     const config = await findActiveWidget(request.params);
     if (!config) return reply.code(404).send({ error: "Not Found" });
 
+    await limitWidget(request);
     return toPublicWidgetConfig(config);
   });
 
@@ -54,16 +94,21 @@ export const widgetRoutes: FastifyPluginAsync<{
 
     const { page, locale, ...visitorQuery } = query.data;
     const { keyword, filters } = pickEnabledVisitorFilters(config, visitorQuery);
-    const matchedDispositifsIds = keyword
-      ? await keywordSearch.findMatchedDispositifsIds(keyword)
-      : undefined;
-
-    return dispositifRepository.findDisplayedPage(config, {
-      page,
-      locale,
-      filters,
-      matchedDispositifsIds,
-    });
+    return loadWithinWidgetLimit(
+      request,
+      reply,
+      config,
+      ["dispositifs", page, locale, keyword, filters],
+      async () =>
+        dispositifRepository.findDisplayedPage(config, {
+          page,
+          locale,
+          filters,
+          matchedDispositifsIds: keyword
+            ? await keywordSearch.findMatchedDispositifsIds(keyword)
+            : undefined,
+        }),
+    );
   });
 
   app.get("/widgets/:publicId/filters", async (request, reply) => {
@@ -74,6 +119,9 @@ export const widgetRoutes: FastifyPluginAsync<{
     if (!query.success) return reply.code(400).send({ error: "Bad Request" });
 
     if (config.type !== "list") return {};
-    return findFilterOptions(config, query.data.locale, filterOptionsRepository);
+    const { locale } = query.data;
+    return loadWithinWidgetLimit(request, reply, config, ["filters", locale], () =>
+      findFilterOptions(config, locale, filterOptionsRepository),
+    );
   });
 };

@@ -25,6 +25,14 @@ A widget is identified by its `publicId`, a random UUID with a unique index, mea
 
 An unknown `publicId` and an `inactive` widget return the same 404. The iframe can only be displayed on the domains listed in the `authorizedDomains` of the widget, through the `Content-Security-Policy: frame-ancestors` header.
 
+## Rate limiting
+
+The API of a widget is limited per minute, all visitors together. Over the limit, the contents and the filters are served from the cache if it has them, else `429` with `Retry-After`. The config is counted but always answered. Only existing, active widgets are counted: there is no limit per visitor, and none on the page of the iframe or on unknown widgets.
+
+The contents and the filters are cached for 1 minute in the memory of each instance, and kept 10 minutes to be served instead of a `429`. The config is always read, so a change or a deactivation of a widget shows at once; a change of a content takes up to 1 minute (10 over the limit).
+
+The counts are shared through Redis when `REDIS_URI` is set, else each instance counts alone. The widgets stay online when Redis is down: the limit is then not applied.
+
 ## Getting started
 
 Requirements: Node.js 24+, [pnpm](https://pnpm.io) and a MongoDB database holding the `widget_config` collection.
@@ -47,6 +55,8 @@ To work on the front with hot reload, run `pnpm --filter widget-front dev` next 
 | `ALGOLIA_SEARCH_API_KEY` | — (required) | Algolia **search-only** key, never the admin key |
 | `ALGOLIA_INDEX_NAME` | — (required) | Algolia index of the environment (production or staging) |
 | `PORT` | `3000` | Port the server listens on |
+| `RATE_LIMIT_WIDGET_PER_MINUTE` | `600` | API requests per minute of one widget, all visitors together |
+| `REDIS_URI` | empty | Redis sharing the counts between the instances. Without it, each instance counts alone |
 | `HOST` | `0.0.0.0` | Host the server listens on |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
 
@@ -101,6 +111,7 @@ The Cloud Build trigger of each environment runs [`cloudbuild.yaml`](cloudbuild.
 | `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (a read-only user per environment) |
 | `_ALGOLIA_INDEX_VAR` | Secret holding the Algolia index of the environment: the one of the site, `REACT_APP_ALGOLIA_INDEX_STG` or `REACT_APP_ALGOLIA_INDEX_PROD` |
 | `_EDITOR_ORIGINS` | Origin of the editor (`EDITOR_ORIGINS` of the service), e.g. `https://bomo.refugies.info`. Set it here, not on the service: `--set-env-vars` replaces the variables of the service at every deploy |
+| `_REDIS_URI_VAR` | Secret holding `REDIS_URI`, optional. The service account needs the accessor role on it, and `_VPC_CONNECTOR` must reach Redis |
 | `_REGISTRY_URL`, `_REGISTRY`, `_REGION`, `_SA`, `_VPC_CONNECTOR` | Same as the karfur triggers |
 
 Algolia uses what the site already has: the application id (`_ALGOLIA_APP_ID`, `L9HYT1676M` by default) and the **search-only** key of the client of karfur (`_ALGOLIA_SEARCH_API_KEY_VAR`, `REACT_APP_ALGOLIA_API_KEY` by default). Never use the key of the server of karfur, it can write to the index. The service account of the widget only needs the accessor role on its own MongoDB secret and on these two Algolia secrets.
