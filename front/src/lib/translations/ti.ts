@@ -28,6 +28,8 @@ export const ti: Wording = {
   unitHalfDays_other: "ፍርቂ ሰዓት",
   noResults: "ኦህ እቕሬታ ! ን ጠለብኩም ዝሰማማዕ ፋይል ኣይተረኽበን",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "ብ ኣገዳሲ ቃል ተሓጊዝኩም ድለዩ",
   filterLocation: "ዝርከበሉ ቦታ",
   filterTheme: "ዛዕባ",

@@ -28,6 +28,8 @@ export const ar: Wording = {
   unitHalfDays_other: "نصف يوم",
   noResults: "أُووبس ! لا توجد نتائج مطابقة لمعايير البحث التي أدخلتها.",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "البحث عبر كلمة مفتاحية",
   filterLocation: "الموقع",
   filterTheme: "الموضوع",
