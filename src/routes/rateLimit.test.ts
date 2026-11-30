@@ -37,6 +37,7 @@ const buildLimitedApp = (maxPerMinute = 1000, overrides: Partial<AppDependencies
           calls.config += 1;
           return currentConfig;
         },
+        recordTraffic: async () => {},
       },
       dispositifRepository: {
         findDisplayedPage: async (_config, { page }) => {
@@ -78,7 +79,10 @@ describe("when Redis is down", () => {
 describe("limit per widget and cache", () => {
   it("does not count the unknown widgets", async () => {
     const { get } = buildLimitedApp(1, {
-      widgetConfigRepository: { findByPublicId: async () => null },
+      widgetConfigRepository: {
+        findByPublicId: async () => null,
+        recordTraffic: async () => {},
+      },
     });
     await get(contentsUrl());
 
@@ -100,6 +104,15 @@ describe("limit per widget and cache", () => {
     await get(contentsUrl());
 
     expect(calls.contents).toBe(2);
+  });
+
+  it("keeps the cache when only the traffic date changes", async () => {
+    const { get, calls, changeConfig } = buildLimitedApp();
+    await get(contentsUrl());
+    changeConfig({ lastTrafficAt: new Date() });
+    await get(contentsUrl());
+
+    expect(calls.contents).toBe(1);
   });
 
   it("stops serving the cache of a disabled widget", async () => {

@@ -12,6 +12,7 @@ import type { WidgetRateLimit } from "../modules/rateLimit/widgetRateLimit.js";
 import type { ResponseCache } from "../modules/responseCache/responseCache.js";
 import type { KeywordSearch } from "../modules/search/keywordSearch.js";
 import { findActiveWidgetConfig } from "../modules/widgetConfig/findActiveWidgetConfig.js";
+import { shouldRecordTraffic } from "../modules/widgetConfig/traffic.js";
 import { toPublicWidgetConfig } from "../modules/widgetConfig/widgetConfig.presenter.js";
 import type { WidgetConfigRepository } from "../modules/widgetConfig/widgetConfig.repository.js";
 import type { WidgetConfig } from "../modules/widgetConfig/widgetConfig.schema.js";
@@ -22,6 +23,8 @@ const localeSchema = z
   .string()
   .regex(/^[a-z]{2,3}$/)
   .default("fr");
+
+const previewQuerySchema = z.object({ preview: z.literal("1") });
 
 const filterOptionsQuerySchema = z.object({ locale: localeSchema });
 
@@ -60,8 +63,10 @@ export const widgetRoutes: FastifyPluginAsync<{
     load: () => Promise<unknown>,
   ) => {
     const decision = await limitWidget(request);
+    // Written by the traffic: it must not discard the cache
+    const { lastTrafficAt: _lastTrafficAt, ...cachedConfig } = config;
     const key = createHash("sha256")
-      .update(JSON.stringify([config, query]))
+      .update(JSON.stringify([cachedConfig, query]))
       .digest("base64url");
     const cached = responseCache.get(key);
     if (cached && (cached.fresh || !decision.allowed)) return cached.value;
@@ -82,6 +87,17 @@ export const widgetRoutes: FastifyPluginAsync<{
     if (!config) return reply.code(404).send({ error: "Not Found" });
 
     await limitWidget(request);
+
+    const isPreview = previewQuerySchema.safeParse(request.query).success;
+    const now = new Date();
+    if (!isPreview && shouldRecordTraffic(config.lastTrafficAt, now)) {
+      await widgetConfigRepository
+        .recordTraffic(config.publicId, now)
+        .catch((error: unknown) =>
+          app.log.warn({ data: { publicId: config.publicId }, err: error }, "[recordTraffic]"),
+        );
+    }
+
     return toPublicWidgetConfig(config);
   });
 
