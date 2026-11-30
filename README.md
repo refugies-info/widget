@@ -7,7 +7,7 @@ partner site ──iframe──▶ front (Svelte) ──▶ backend (Fastify) �
                          /w/:publicId          /widgets/:publicId    widget_config, dispositifs, themes, structures
 ```
 
-The widget configs are written by the editor (`playground` repo) through the [karfur](https://github.com/refugies-info/karfur) API. This service only reads them.
+The widget configs are written by the editor (`playground` repo) through the [karfur](https://github.com/refugies-info/karfur) API. This service only reads them, except for their traffic.
 
 ## Status
 
@@ -36,6 +36,15 @@ The editor gives the partners this code, the iframe followed by the resize scrip
 | `{ type: "widget-fullscreen", active }` | Shows the iframe over the whole screen (599px wide at most) while the filters dialog of the mobile layout is open |
 
 The script sends `widget-height-request` to ask for the height again, in case it loaded after the widget. The widget sends its messages to any parent (`"*"`): they only hold a height and a flag, and `frame-ancestors` already limits who can embed it. When the script is blocked (CSP of the partner site, or a CMS that removes scripts), the iframe keeps its height of 800px. A partner with a CSP must allow the origin of the widget in `script-src` and `frame-src`.
+
+## Traffic
+
+Loading the config of an active widget (`GET /widgets/:publicId`) is its traffic. It is saved in `widget_config`, once per hour and per widget at most:
+
+- `lastTrafficAt`: the last visit saved;
+- `activeSinceAt`: the start of the current activity period. It restarts with a visit that comes 3 days or more after the previous one.
+
+The editor shows the status of the widget from these dates, and a widget with traffic cannot be deleted. Its preview loads the page with `?preview=1`, which the front passes to the API so that it is not counted. Opening the url of a widget by hand counts. When the dates cannot be saved, the widget is displayed anyway and a warning is logged.
 
 ## Identifying a widget
 
@@ -116,7 +125,7 @@ The Cloud Build trigger of each environment runs [`cloudbuild.yaml`](cloudbuild.
 |---|---|
 | `_ENV` | `staging` or `production` (name of the Cloud Run service) |
 | `_SITE_URL` | Site of the environment, given to the front as `VITE_SITE_URL` |
-| `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (a read-only user per environment) |
+| `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (one user per environment: read-only, plus `update` on the `widget_config` collection for the traffic) |
 | `_ALGOLIA_INDEX_VAR` | Secret holding the Algolia index of the environment: the one of the site, `REACT_APP_ALGOLIA_INDEX_STG` or `REACT_APP_ALGOLIA_INDEX_PROD` |
 | `_EDITOR_ORIGINS` | Origin of the editor (`EDITOR_ORIGINS` of the service), e.g. `https://bomo.refugies.info`. Set it here, not on the service: `--set-env-vars` replaces the variables of the service at every deploy |
 | `_REGISTRY_URL`, `_REGISTRY`, `_REGION`, `_SA`, `_VPC_CONNECTOR` | Same as the karfur triggers |

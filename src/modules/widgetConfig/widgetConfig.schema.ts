@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 
 export const WIDGET_CONFIG_STATUSES = ["active", "inactive", "deleted"] as const;
+export const ACTIVE_WIDGET_STATUS = "active" satisfies (typeof WIDGET_CONFIG_STATUSES)[number];
 export const WIDGET_CONFIG_TYPES = ["list", "thumbnail"] as const;
 export const WIDGET_CONFIG_SORT_OPTIONS = ["date", "views", "theme", "location"] as const;
 export const WIDGET_CONFIG_FILTER_BAR_OPTIONS = [
@@ -44,6 +45,7 @@ const baseWidgetConfigShape = {
   status: z.enum(WIDGET_CONFIG_STATUSES),
   authorizedDomains: z.array(z.string()),
   externalTitle: z.string(),
+  lastTrafficAt: z.date().nullish(),
 };
 
 const listWidgetConfigSchema = z.object({
