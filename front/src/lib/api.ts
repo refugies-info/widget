@@ -52,10 +52,16 @@ export interface ListPage {
 
 export class WidgetNotFoundError extends Error {}
 
+export class TooManyRequestsError extends Error {}
+
 export const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(path, { signal });
   if (response.status === 404) throw new WidgetNotFoundError();
-  if (!response.ok) throw new Error(`Request failed (${response.status}): ${path}`);
+  if (response.status === 429) throw new TooManyRequestsError();
+  if (!response.ok) {
+    // Without the query, which holds what the visitor searched for: errors are sent to Sentry
+    throw new Error(`Request failed (${response.status}): ${path.split("?")[0]}`);
+  }
   return response.json() as Promise<T>;
 };
 

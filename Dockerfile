@@ -17,6 +17,12 @@ FROM base AS builder
   # The front links to the site of the environment, so it is built once per environment
   ARG VITE_SITE_URL
   ENV VITE_SITE_URL=$VITE_SITE_URL
+  ARG VITE_SENTRY_DSN
+  ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+  ARG VITE_SENTRY_ENVIRONMENT
+  ENV VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT
+  ARG VITE_SENTRY_RELEASE
+  ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
   RUN pnpm build:front && pnpm build
 
 #

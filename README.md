@@ -36,6 +36,10 @@ The contents and the filters are cached for 1 minute in the memory of each insta
 
 The widgets stay online when Redis is down: the limits are then not applied. A wrong `TRUSTED_PROXY_HOPS` either makes all the visitors share one limit (too low) or lets them choose their address (too high). Behind a load balancer, the `run.app` URL must not stay publicly reachable, or its requests have one proxy less.
 
+## Error tracking
+
+With a DSN, the server reports its 5xx errors and crashes to Sentry, and the front its uncaught and loading errors (the front also reads `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` at build time). Sentry collects nothing else: no URL query, header, body, cookie or user information, since they hold what visitors search for and where they are. The front sends its errors from the browser of the visitor, so the Sentry project must be set to not store IP addresses.
+
 ## Getting started
 
 Requirements: Node.js 24+, [pnpm](https://pnpm.io) and a MongoDB database holding the `widget_config` collection.
@@ -63,6 +67,8 @@ To work on the front with hot reload, run `pnpm --filter widget-front dev` next 
 | `REDIS_URI` | empty | Redis sharing the counts between the instances. Without it, each instance counts alone |
 | `RATE_LIMIT_SECRET` | random | Key hashing the IP addresses before they are counted. Required with `REDIS_URI` |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies in front of the server, to read the IP of the visitor in `X-Forwarded-For`: `1` on Cloud Run, `2` behind a load balancer |
+| `SENTRY_DSN` | empty | DSN of the Sentry project of the widget; without it nothing is sent |
+| `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | empty | Environment and version attached to the errors |
 | `HOST` | `0.0.0.0` | Host the server listens on |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
 
@@ -119,6 +125,7 @@ The Cloud Build trigger of each environment runs [`cloudbuild.yaml`](cloudbuild.
 | `_EDITOR_ORIGINS` | Origin of the editor (`EDITOR_ORIGINS` of the service), e.g. `https://bomo.refugies.info`. Set it here, not on the service: `--set-env-vars` replaces the variables of the service at every deploy |
 | `_TRUSTED_PROXY_HOPS` | `1` by default, `2` once the service is behind a load balancer |
 | `_REDIS_URI_VAR`, `_RATE_LIMIT_SECRET_VAR` | Secrets holding `REDIS_URI` and `RATE_LIMIT_SECRET`, both or none. The service account needs the accessor role on them, and `_VPC_CONNECTOR` must reach Redis |
+| `_SENTRY_DSN` | DSN of the Sentry project of the widget, for the server and the front |
 | `_REGISTRY_URL`, `_REGISTRY`, `_REGION`, `_SA`, `_VPC_CONNECTOR` | Same as the karfur triggers |
 
 Algolia uses what the site already has: the application id (`_ALGOLIA_APP_ID`, `L9HYT1676M` by default) and the **search-only** key of the client of karfur (`_ALGOLIA_SEARCH_API_KEY_VAR`, `REACT_APP_ALGOLIA_API_KEY` by default). Never use the key of the server of karfur, it can write to the index. The service account of the widget only needs the accessor role on its own MongoDB secret and on these two Algolia secrets.

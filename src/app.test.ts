@@ -43,6 +43,26 @@ const buildTestApp = (overrides: Partial<AppDependencies> = {}) =>
     },
   );
 
+describe("error tracking", () => {
+  it("reports a server error with its route, without the query of the visitor", async () => {
+    const reported: unknown[][] = [];
+    const app = buildTestApp({
+      dispositifRepository: { findDisplayedPage: async () => Promise.reject(new Error("boom")) },
+      errorTracker: {
+        captureError: (...report) => reported.push(report),
+        close: async () => {},
+      },
+    });
+    const response = await app.inject({
+      method: "GET",
+      url: `/widgets/${activeConfig.publicId}/dispositifs?search=secret`,
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(reported).toEqual([[expect.any(Error), "/widgets/:publicId/dispositifs"]]);
+  });
+});
+
 describe("GET /health", () => {
   it("returns 200 when the database answers", async () => {
     const response = await buildTestApp().inject({ method: "GET", url: "/health" });

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
 import type { Database } from "./db.js";
+import { disabledErrorTracker, type ErrorTracker } from "./errorTracking.js";
 import type { DispositifRepository } from "./modules/dispositif/dispositif.repository.js";
 import type { FilterOptionsRepository } from "./modules/filterOptions/filterOptions.repository.js";
 import { createRateLimiter } from "./modules/rateLimit/rateLimiter.js";
@@ -25,6 +26,7 @@ export interface AppDependencies {
   filterOptionsRepository: FilterOptionsRepository;
   rateLimitStore?: RateLimitStore;
   responseCache?: ResponseCache;
+  errorTracker?: ErrorTracker;
 }
 
 type AppConfig = Pick<Config, "LOG_LEVEL"> &
@@ -49,9 +51,15 @@ export const buildApp = (
     filterOptionsRepository,
     rateLimitStore = createMemoryRateLimitStore(),
     responseCache = createResponseCache(),
+    errorTracker = disabledErrorTracker,
   }: AppDependencies,
 ): FastifyInstance => {
   const app = Fastify({ logger: { level: config.LOG_LEVEL } });
+  app.addHook("onError", async (request, _reply, error) => {
+    // The route, not the URL: its query holds what the visitor searched for
+    if ((error.statusCode ?? 500) >= 500)
+      errorTracker.captureError(error, request.routeOptions.url);
+  });
   const rateLimiter = createRateLimiter(
     rateLimitStore,
     {

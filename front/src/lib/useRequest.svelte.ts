@@ -1,4 +1,5 @@
-import { WidgetNotFoundError } from "./api.js";
+import { TooManyRequestsError, WidgetNotFoundError } from "./api.js";
+import { reportError } from "./errorTracking.js";
 
 export type RequestState<T> =
   | { status: "loading" }
@@ -21,7 +22,12 @@ export const useRequest = <T>(request: (signal: AbortSignal) => Promise<T>) => {
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        if (!(error instanceof WidgetNotFoundError)) console.error(error);
+        // Both are expected answers of the server, not errors to investigate
+        const expected = error instanceof WidgetNotFoundError || error instanceof TooManyRequestsError;
+        if (!expected) {
+          console.error(error);
+          reportError(error);
+        }
         state = { status: "error", error };
       })
       .finally(() => {

@@ -35,6 +35,9 @@ const configSchema = z
     RATE_LIMIT_SECRET: optionalSchema,
     RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().positive().default(300),
     RATE_LIMIT_WIDGET_PER_MINUTE: z.coerce.number().int().positive().default(600),
+    SENTRY_DSN: optionalSchema,
+    SENTRY_ENVIRONMENT: optionalSchema,
+    SENTRY_RELEASE: optionalSchema,
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
