@@ -1,3 +1,5 @@
+import { ACTIVE_WIDGET_STATUS } from "./widgetConfig.schema.js";
+
 const HOUR_IN_MS = 60 * 60 * 1000;
 
 export const TRAFFIC_WRITE_INTERVAL_MS = HOUR_IN_MS;
@@ -13,7 +15,7 @@ export const buildTrafficUpdate = (publicId: string, now: Date) => ({
   // Checked again by the database, for the visits handled at the same time
   filter: {
     publicId,
-    status: "active",
+    status: ACTIVE_WIDGET_STATUS,
     $or: [
       { lastTrafficAt: null },
       { lastTrafficAt: { $lte: before(now, TRAFFIC_WRITE_INTERVAL_MS) } },
