@@ -28,6 +28,8 @@ export const ru: Wording = {
   unitHalfDays_other: "половины дня",
   noResults: "Ой, ничего не найдено.",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "Поиск по ключевым словам",
   filterLocation: "Локализация",
   filterTheme: "Тема",

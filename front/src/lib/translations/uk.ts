@@ -28,6 +28,8 @@ export const uk: Wording = {
   unitHalfDays_other: "півдня",
   noResults: "Ой, немає результатів, що відповідають вашим критеріям пошуку.",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "Пошук за ключовим словом",
   filterLocation: "Місцезнаходження",
   filterTheme: "Тема",
