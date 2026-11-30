@@ -28,6 +28,8 @@ export const fa: Wording = {
   unitHalfDays_other: "نیم روز",
   noResults: "متأسفم! هیچ نتیجه‌ای برای جستجوی شما پیدا نشد",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "جستجو با کلمه کلیدی",
   filterLocation: "محل",
   filterTheme: "موضوع",

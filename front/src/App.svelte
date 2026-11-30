@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fetchWidgetConfig, WidgetNotFoundError } from "./lib/api.js";
+  import UnavailableWidget from "./lib/components/UnavailableWidget.svelte";
   import { isRtl } from "./lib/languages.js";
   import { readInitialLocale, readPublicId } from "./lib/locale.js";
   import { useRequest } from "./lib/useRequest.svelte.js";
@@ -22,13 +23,15 @@
   });
 </script>
 
-{#if publicId && request.state.status === "ready"}
-  {@const config = request.state.data}
-  <div dir={isRtl(locale) ? "rtl" : "ltr"}>
+<div dir={isRtl(locale) ? "rtl" : "ltr"}>
+  {#if publicId && request.state.status === "ready"}
+    {@const config = request.state.data}
     {#if config.type === "thumbnail"}
       <ThumbnailWidget {publicId} {locale} onselectlocale={selectLocale} />
     {:else}
       <ListWidget {config} {publicId} {locale} onselectlocale={selectLocale} />
     {/if}
-  </div>
-{/if}
+  {:else if request.state.status === "error" && request.state.error instanceof WidgetNotFoundError}
+    <UnavailableWidget {locale} />
+  {/if}
+</div>

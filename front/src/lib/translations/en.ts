@@ -27,6 +27,8 @@ export const en: Partial<Wording> = {
   unitHalfDays_other: "half-days",
   noResults: "Oops! There are no results matching your search criteria.",
   loadError: "The results could not be loaded.",
+  unavailableTitle: "This content is not available.",
+  unavailableText: "Find more information on {site}.",
   filterSearch: "Search by keyword",
   filterLocation: "Location",
   filterTheme: "Topic",

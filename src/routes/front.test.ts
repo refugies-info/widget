@@ -57,7 +57,8 @@ describe("GET /w/:publicId", () => {
 
     for (const response of responses) {
       expect(response.statusCode).toBe(404);
-      expect(response.json()).toEqual({ error: "Not Found" });
+      expect(response.body).toContain("id=app");
+      expect(response.headers["content-security-policy"]).toBe("frame-ancestors *");
     }
   });
 });

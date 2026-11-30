@@ -28,6 +28,8 @@ export const ps: Wording = {
   unitHalfDays_other: "نیمايي ورځي",
   noResults: "اوپس! هیڅ نتیحه ستاسو د لټون معیارونو مطابق ونه موندل شوه.",
   loadError: "",
+  unavailableTitle: "",
+  unavailableText: "",
   filterSearch: "د کلیدي کلمې په لیکلو سره لټون کول",
   filterLocation: "ځای ټاکل",
   filterTheme: "موضوع",
