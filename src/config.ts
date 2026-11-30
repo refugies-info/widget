@@ -12,6 +12,11 @@ const originListSchema = z
     ),
   );
 
+const optionalSchema = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+
 const configSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
@@ -20,6 +25,8 @@ const configSchema = z.object({
   ALGOLIA_SEARCH_API_KEY: z.string().min(1),
   ALGOLIA_INDEX_NAME: z.string().min(1),
   EDITOR_ORIGINS: originListSchema,
+  REDIS_URI: optionalSchema,
+  RATE_LIMIT_WIDGET_PER_MINUTE: z.coerce.number().int().positive().default(600),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

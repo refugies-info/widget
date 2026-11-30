@@ -1,8 +1,12 @@
+import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
+import type { Redis } from "ioredis";
 import type { Config } from "./config.js";
 import type { Database } from "./db.js";
 import type { DispositifRepository } from "./modules/dispositif/dispositif.repository.js";
 import type { FilterOptionsRepository } from "./modules/filterOptions/filterOptions.repository.js";
+import { createWidgetRateLimit } from "./modules/rateLimit/widgetRateLimit.js";
+import { createResponseCache, type ResponseCache } from "./modules/responseCache/responseCache.js";
 import type { KeywordSearch } from "./modules/search/keywordSearch.js";
 import type { WidgetConfigRepository } from "./modules/widgetConfig/widgetConfig.repository.js";
 import { frontRoutes } from "./routes/front.js";
@@ -15,32 +19,52 @@ export interface AppDependencies {
   dispositifRepository: DispositifRepository;
   keywordSearch: KeywordSearch;
   filterOptionsRepository: FilterOptionsRepository;
+  redis?: Redis;
+  responseCache?: ResponseCache;
 }
 
+type AppConfig = Pick<Config, "LOG_LEVEL"> &
+  Partial<Pick<Config, "EDITOR_ORIGINS" | "RATE_LIMIT_WIDGET_PER_MINUTE">> & {
+    frontDirectory?: string;
+  };
+
 export const buildApp = (
-  config: Pick<Config, "LOG_LEVEL"> & { EDITOR_ORIGINS?: string[]; frontDirectory?: string },
+  config: AppConfig,
   {
     database,
     widgetConfigRepository,
     dispositifRepository,
     keywordSearch,
     filterOptionsRepository,
+    redis,
+    responseCache = createResponseCache(),
   }: AppDependencies,
 ): FastifyInstance => {
   const app = Fastify({ logger: { level: config.LOG_LEVEL } });
-  app.register(healthRoutes, { database });
-  app.register(widgetRoutes, {
-    widgetConfigRepository,
-    dispositifRepository,
-    keywordSearch,
-    filterOptionsRepository,
+  app.register(rateLimit, {
+    global: false,
+    redis,
+    nameSpace: "widget:rate-limit:",
+    cache: 10_000,
   });
-  if (config.frontDirectory) {
-    app.register(frontRoutes, {
+  app.register(async (routes) => {
+    const limitWidget = createWidgetRateLimit(routes, config.RATE_LIMIT_WIDGET_PER_MINUTE ?? 600);
+    routes.register(healthRoutes, { database });
+    routes.register(widgetRoutes, {
       widgetConfigRepository,
-      frontDirectory: config.frontDirectory,
-      editorOrigins: config.EDITOR_ORIGINS ?? [],
+      dispositifRepository,
+      keywordSearch,
+      filterOptionsRepository,
+      limitWidget,
+      responseCache,
     });
-  }
+    if (config.frontDirectory) {
+      routes.register(frontRoutes, {
+        widgetConfigRepository,
+        frontDirectory: config.frontDirectory,
+        editorOrigins: config.EDITOR_ORIGINS ?? [],
+      });
+    }
+  });
   return app;
 };
