@@ -34,6 +34,11 @@ steps:
           vpc_args=(--vpc-connector="${_VPC_CONNECTOR}" --vpc-egress=private-ranges-only)
         fi
 
+        redis_args=()
+        if [[ -n "${_REDIS_URI_VAR}" ]]; then
+          redis_args=(--set-secrets=REDIS_URI=${_REDIS_URI_VAR}:latest)
+        fi
+
         gcloud run deploy ${_COMPONENT}-${_ENV} \
           --allow-unauthenticated \
           --image ${_REGISTRY_URL}/$PROJECT_ID/${_REGISTRY}/${_COMPONENT}:$SHORT_SHA \
@@ -48,6 +53,7 @@ steps:
           --set-env-vars ALGOLIA_APP_ID=${_ALGOLIA_APP_ID},EDITOR_ORIGINS=${_EDITOR_ORIGINS} \
           --set-secrets ALGOLIA_SEARCH_API_KEY=${_ALGOLIA_SEARCH_API_KEY_VAR}:latest \
           --set-secrets ALGOLIA_INDEX_NAME=${_ALGOLIA_INDEX_VAR}:latest \
+          "${redis_args[@]}" \
           "${vpc_args[@]}"
 
 # The Algolia values are the ones of the site: its application id (not a secret, it is in the code
@@ -60,6 +66,8 @@ substitutions:
   _MEMORY: 512Mi
   # Origin of the editor that previews the widgets (a single one: a comma would split the flag)
   _EDITOR_ORIGINS: ""
+  # Name of the secret of Redis. Without it, each instance counts alone
+  _REDIS_URI_VAR: ""
 
 options:
   dynamicSubstitutions: true

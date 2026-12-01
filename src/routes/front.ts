@@ -6,6 +6,9 @@ import type { WidgetConfigRepository } from "../modules/widgetConfig/widgetConfi
 const AUTHORIZED_DOMAIN_PATTERN =
   /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/i;
 
+// Carries no widget data, so any site can display it
+const UNAVAILABLE_FRAME_ANCESTORS = "frame-ancestors *";
+
 /** The editors (Bomo) embed the page too, to preview the widget. */
 export const buildFrameAncestors = (authorizedDomains: string[], editorOrigins: string[] = []) => {
   const sources = [
@@ -27,7 +30,12 @@ export const frontRoutes: FastifyPluginAsync<{
   // The iframe page: only the sites listed in the widget can embed it
   app.get("/w/:publicId", async (request, reply) => {
     const config = await findActiveWidgetConfig(widgetConfigRepository, request.params);
-    if (!config) return reply.code(404).send({ error: "Not Found" });
+    if (!config) {
+      return reply
+        .code(404)
+        .header("Content-Security-Policy", UNAVAILABLE_FRAME_ANCESTORS)
+        .sendFile("index.html");
+    }
 
     return reply
       .header("Content-Security-Policy", buildFrameAncestors(config.authorizedDomains, editorOrigins))

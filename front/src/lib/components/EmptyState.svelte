@@ -1,7 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import illustration from "../assets/empty-illustration.svg";
 
-  let { title, text }: { title: string; text?: string } = $props();
+  let { title, text, children }: { title: string; text?: string; children?: Snippet } = $props();
 </script>
 
 <div class="empty">
@@ -9,6 +10,7 @@
   <div class="text">
     <p class="title">{title}</p>
     {#if text}<p>{text}</p>{/if}
+    {@render children?.()}
   </div>
 </div>
 

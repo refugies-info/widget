@@ -27,6 +27,8 @@ export const fr: Wording = {
   unitHalfDays_other: "demi-journées",
   noResults: "Oups ! Il n’y a aucun résultat avec vos critères de recherche.",
   loadError: "Les résultats n'ont pas pu être chargés.",
+  unavailableTitle: "Ce contenu n’est pas disponible.",
+  unavailableText: "Retrouvez plus d’informations sur {site}.",
   filterSearch: "Rechercher par mot-clé",
   filterLocation: "Localisation",
   filterTheme: "Thème",
