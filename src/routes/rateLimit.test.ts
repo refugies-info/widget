@@ -68,6 +68,7 @@ describe("when Redis is down", () => {
         callback(new Error("down"));
       },
       rateLimitRead: () => {},
+      rateLimitDecr: () => {},
     };
     const { get } = buildLimitedApp(1, { redis: redis as never });
     await get(contentsUrl(1));
