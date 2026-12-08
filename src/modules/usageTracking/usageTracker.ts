@@ -2,7 +2,6 @@ import type { FastifyBaseLogger } from "fastify";
 import type { UsageEventRepository } from "./usageEvent.repository.js";
 import type { UsageEvent } from "./usageEvents.constants.js";
 
-/** Counts the usage of a widget without the response waiting for it, nor failing because of it. */
 export type TrackUsage = (publicId: string, events: UsageEvent[]) => void;
 
 export const createUsageTracker = ({

@@ -1,7 +1,3 @@
-/**
- * Content links go through the widget server, which counts the click and redirects to the
- * content on refugies.info with the attribution of the widget.
- */
 export const buildContentLinkPath = (
   publicId: string,
   { id, typeContenu }: { id: string; typeContenu: "dispositif" | "demarche" },

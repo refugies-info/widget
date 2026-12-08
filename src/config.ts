@@ -32,7 +32,6 @@ const configSchema = z.object({
   EDITOR_ORIGINS: originListSchema,
   REDIS_URI: optionalSchema,
   RATE_LIMIT_WIDGET_PER_MINUTE: z.coerce.number().int().positive().default(600),
-  // Refugies.info, already given to the front build: the redirect of a content click only goes there
   VITE_SITE_URL: z.url({ protocol: /^https?$/ }).default("https://refugies.info"),
   TRACKING_ENABLED: z.stringbool().default(true),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),

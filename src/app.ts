@@ -23,7 +23,6 @@ export interface AppDependencies {
   filterOptionsRepository: FilterOptionsRepository;
   redis?: Redis;
   responseCache?: ResponseCache;
-  /** Without it, the usage of the widgets is not counted. */
   usageEventRepository?: UsageEventRepository;
 }
 

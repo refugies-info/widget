@@ -60,7 +60,6 @@ export const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T>
   return response.json() as Promise<T>;
 };
 
-// The server counts the usage of the widget from its requests, except in the editor preview
 const getWidgetJson = <T>(path: string, signal?: AbortSignal) => {
   const preview = readPreviewFlag(window.location.search);
   return getJson<T>(preview ? `${path}${path.includes("?") ? "&" : "?"}preview=1` : path, signal);

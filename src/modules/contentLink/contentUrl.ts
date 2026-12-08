@@ -3,7 +3,6 @@ export const CONTENT_TYPES = ["dispositif", "demarche"] as const;
 const DEFAULT_LOCALE = "fr";
 const TRANSLATED_PATH = { dispositif: "program", demarche: "procedure" } as const;
 
-/** Content page on refugies.info, tagged so its analytics attribute the visit to the widget. */
 export const buildContentUrl = (
   siteUrl: string,
   {

@@ -171,7 +171,6 @@ export const widgetRoutes: FastifyPluginAsync<{
     );
   });
 
-  // Content links go through here to count the click, then land on refugies.info
   app.get("/widgets/:publicId/contents/:typeContenu/:id", async (request, reply) => {
     const config = await findActiveWidget(request.params);
     if (!config) return reply.code(404).send({ error: "Not Found" });
@@ -182,7 +181,6 @@ export const widgetRoutes: FastifyPluginAsync<{
 
     const { typeContenu, id } = params.data;
     const { locale, preview } = query.data;
-    // Over the limit, the visitor still reaches the content, but the click is not counted
     const decision = await limitWidget(request);
     if (!preview && decision.allowed) {
       trackUsage(config.publicId, [{ event: USAGE_EVENTS.CONTENT_CLICK, value: id.toLowerCase() }]);

@@ -2,7 +2,6 @@ import type { VisitorFilters } from "../dispositif/dispositif.visitorFilters.js"
 import { USAGE_EVENTS, type UsageEvent } from "./usageEvents.constants.js";
 
 const MAX_KEYWORD_LENGTH = 50;
-// A phone number, an email or an id typed in the search bar must never be stored
 const LIKELY_PERSONAL_DATA = /[\d@]/;
 
 export const normalizeSearchKeyword = (keyword: string) => {
@@ -10,7 +9,6 @@ export const normalizeSearchKeyword = (keyword: string) => {
   return normalized && !LIKELY_PERSONAL_DATA.test(normalized) ? normalized : null;
 };
 
-/** Page 1 is a new search (filters reset the page), the next pages are pagination. */
 export const listRequestEvents = (
   page: number,
   { keyword, filters }: VisitorFilters,

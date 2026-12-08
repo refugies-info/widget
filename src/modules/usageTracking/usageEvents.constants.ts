@@ -1,7 +1,6 @@
 export interface UsageEventDefinition {
-  /** Stored in `widget_events.type` and read by the dashboard: never rename it, add an event instead. */
+  // Stored in Mongo and in karfur WIDGET_EVENT_TYPES: never rename, add an event instead
   readonly name: string;
-  /** `false` stops counting this event, without touching the routes. */
   readonly enabled: boolean;
 }
 

@@ -7,7 +7,7 @@ export interface UsageEventRepository {
 
 export const createUsageEventRepository = (db: Db): UsageEventRepository => ({
   increment: async (publicId, day, events) => {
-    // One upsert per distinct counter: a repeated value must not race with itself
+    // Identical upserts in one bulkWrite would race on the unique index
     const counts = new Map<string, { type: string; value: string; count: number }>();
     for (const { event, value } of events) {
       const key = `${event.name}\u0000${value}`;
