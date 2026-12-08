@@ -1,4 +1,5 @@
 import { buildListQuery, type Filters } from "./filters.js";
+import { readPreviewFlag } from "./locale.js";
 
 export interface PublicThumbnailWidgetConfig {
   publicId: string;
@@ -59,11 +60,17 @@ export const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T>
   return response.json() as Promise<T>;
 };
 
-export const fetchWidgetConfig = (publicId: string, preview: boolean, signal?: AbortSignal) =>
-  getJson<PublicWidgetConfig>(`/widgets/${publicId}${preview ? "?preview=1" : ""}`, signal);
+// The server counts the usage of the widget from its requests, except in the editor preview
+const getWidgetJson = <T>(path: string, signal?: AbortSignal) => {
+  const preview = readPreviewFlag(window.location.search);
+  return getJson<T>(preview ? `${path}${path.includes("?") ? "&" : "?"}preview=1` : path, signal);
+};
+
+export const fetchWidgetConfig = (publicId: string, signal?: AbortSignal) =>
+  getWidgetJson<PublicWidgetConfig>(`/widgets/${publicId}`, signal);
 
 export const fetchThumbnail = async (publicId: string, locale: string, signal?: AbortSignal) => {
-  const page = await getJson<{ items: DisplayedThumbnail[] }>(
+  const page = await getWidgetJson<{ items: DisplayedThumbnail[] }>(
     `/widgets/${publicId}/dispositifs?locale=${locale}`,
     signal,
   );
@@ -75,7 +82,7 @@ export const fetchList = (
   { locale, page, filters }: { locale: string; page: number; filters: Filters },
   signal?: AbortSignal,
 ) =>
-  getJson<ListPage>(
+  getWidgetJson<ListPage>(
     `/widgets/${publicId}/dispositifs?${buildListQuery(locale, page, filters)}`,
     signal,
   );
@@ -87,4 +94,4 @@ export interface FilterOptions {
 }
 
 export const fetchFilterOptions = (publicId: string, locale: string, signal?: AbortSignal) =>
-  getJson<FilterOptions>(`/widgets/${publicId}/filters?locale=${locale}`, signal);
+  getWidgetJson<FilterOptions>(`/widgets/${publicId}/filters?locale=${locale}`, signal);

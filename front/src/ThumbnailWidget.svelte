@@ -43,7 +43,7 @@
       />
     </div>
     {#if content}
-      <ThumbnailCard {content} {locale} />
+      <ThumbnailCard {content} {locale} {publicId} />
     {:else}
       <EmptyState title={t(locale, "emptyTitle")} text={t(locale, "emptyText")} />
     {/if}

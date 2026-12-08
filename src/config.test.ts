@@ -8,6 +8,22 @@ const requiredEnv = {
   ALGOLIA_INDEX_NAME: "demo",
 };
 
+describe("usage tracking", () => {
+  it("is enabled and links to refugies.info by default", () => {
+    const config = loadConfig(requiredEnv);
+    expect(config.TRACKING_ENABLED).toBe(true);
+    expect(config.VITE_SITE_URL).toBe("https://refugies.info");
+  });
+
+  it("can be disabled", () => {
+    expect(loadConfig({ ...requiredEnv, TRACKING_ENABLED: "false" }).TRACKING_ENABLED).toBe(false);
+  });
+
+  it("rejects a site that is not an http URL", () => {
+    expect(() => loadConfig({ ...requiredEnv, VITE_SITE_URL: "javascript:alert(1)" })).toThrow();
+  });
+});
+
 describe("EDITOR_ORIGINS", () => {
   it("is empty by default", () => {
     expect(loadConfig(requiredEnv).EDITOR_ORIGINS).toEqual([]);

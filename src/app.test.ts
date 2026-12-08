@@ -425,3 +425,126 @@ describe("GET /widgets/:publicId/dispositifs", () => {
     }
   });
 });
+
+describe("usage of a widget", () => {
+  const thumbnailConfig: WidgetConfig = {
+    publicId: "9a4d2c11-5b7e-4f3a-b8d0-1c6e2f9a7b34",
+    status: "active",
+    type: "thumbnail",
+    authorizedDomains: ["exemple.org"],
+    externalTitle: "Demander un titre de voyage",
+  };
+  const contentId = "6ae0836bc761b5b88786311e";
+
+  const request = async (
+    url: string,
+    {
+      config = activeConfig,
+      trackingEnabled = true,
+    }: { config?: WidgetConfig; trackingEnabled?: boolean } = {},
+  ) => {
+    const counted: { type: string; value: string }[] = [];
+    const app = buildApp(
+      {
+        LOG_LEVEL: "silent",
+        TRACKING_ENABLED: trackingEnabled,
+        VITE_SITE_URL: "https://refugies.info",
+      },
+      {
+        database: { ping: async () => true },
+        widgetConfigRepository: {
+          recordTraffic: async () => {},
+          findByPublicId: async (publicId) => (publicId === config.publicId ? config : null),
+        },
+        dispositifRepository: { findDisplayedPage: async () => emptyPage },
+        keywordSearch: { findMatchedDispositifsIds: async () => [] },
+        filterOptionsRepository: { findThemes: async () => [], findLanguages: async () => [] },
+        usageEventRepository: {
+          increment: async (_publicId, _day, events) => {
+            counted.push(...events.map(({ event, value }) => ({ type: event.name, value })));
+          },
+        },
+      },
+    );
+    const response = await app.inject({ method: "GET", url });
+    return { response, counted };
+  };
+
+  const listUrl = `/widgets/${activeConfig.publicId}`;
+
+  it("counts a view with the type of the widget", async () => {
+    const { counted } = await request(listUrl);
+    expect(counted).toEqual([{ type: "view", value: "list" }]);
+  });
+
+  it("counts the enabled filters and the keyword of a new search", async () => {
+    const { response, counted } = await request(
+      `${listUrl}/dispositifs?departments=Paris&departments=Gironde&ages=-18&search=Logement`,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(counted).toEqual([
+      { type: "filterApply", value: "departments:Paris" },
+      { type: "filterApply", value: "departments:Gironde" },
+      { type: "search", value: "logement" },
+    ]);
+  });
+
+  it("counts the page of the pagination", async () => {
+    const { counted } = await request(`${listUrl}/dispositifs?page=3&departments=Paris`);
+    expect(counted).toEqual([{ type: "pageChange", value: "3" }]);
+  });
+
+  it("counts the language of a thumbnail", async () => {
+    const { counted } = await request(
+      `/widgets/${thumbnailConfig.publicId}/dispositifs?locale=ps`,
+      { config: thumbnailConfig },
+    );
+    expect(counted).toEqual([{ type: "thumbnailLanguage", value: "ps" }]);
+  });
+
+  it("counts nothing in the preview of the editor", async () => {
+    const urls = [
+      `${listUrl}?preview=1`,
+      `${listUrl}/dispositifs?departments=Paris&preview=1`,
+      `${listUrl}/contents/dispositif/${contentId}?preview=1`,
+    ];
+    for (const url of urls) expect((await request(url)).counted).toEqual([]);
+  });
+
+  it("counts nothing when tracking is disabled", async () => {
+    const { response, counted } = await request(`${listUrl}/dispositifs?departments=Paris`, {
+      trackingEnabled: false,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(counted).toEqual([]);
+  });
+
+  it("counts a content click and redirects to the content with the widget attribution", async () => {
+    const { response, counted } = await request(
+      `${listUrl}/contents/demarche/${contentId}?locale=ar`,
+    );
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe(
+      `https://refugies.info/ar/procedure/${contentId}?utm_source=widget&utm_campaign=${activeConfig.publicId}`,
+    );
+    expect(counted).toEqual([{ type: "contentClick", value: contentId }]);
+  });
+
+  it.each([
+    `${listUrl}/contents/online/${contentId}`,
+    `${listUrl}/contents/dispositif/not-an-id`,
+    `${listUrl}/contents/dispositif/${contentId}?locale=..`,
+  ])("rejects the content link %s", async (url) => {
+    const { response, counted } = await request(url);
+    expect(response.statusCode).toBe(400);
+    expect(counted).toEqual([]);
+  });
+
+  it("answers the same 404 for the content link of an unknown widget", async () => {
+    const { response } = await request(
+      `/widgets/00000000-0000-4000-8000-000000000000/contents/dispositif/${contentId}`,
+    );
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: "Not Found" });
+  });
+});

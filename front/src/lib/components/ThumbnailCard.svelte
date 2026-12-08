@@ -2,15 +2,16 @@
   import type { DisplayedThumbnail } from "../api.js";
   import logoRi from "../assets/logo-ri.svg";
   import illustration from "../assets/thumbnail-illustration.svg";
-  import { buildContentUrl } from "../contentUrl.js";
+  import { buildContentLinkPath } from "../contentUrl.js";
+  import { IS_PREVIEW } from "../currentWidget.js";
   import { t } from "../wording.js";
   import Icon from "./Icon.svelte";
-  import { SITE_URL } from "../siteUrl.js";
 
-  let { content, locale }: { content: DisplayedThumbnail; locale: string } = $props();
+  let { content, locale, publicId }: { content: DisplayedThumbnail; locale: string; publicId: string } =
+    $props();
 </script>
 
-<a class="card" href={buildContentUrl(SITE_URL, content, locale)} target="_blank" rel="noopener">
+<a class="card" href={buildContentLinkPath(publicId, content, locale, IS_PREVIEW)} target="_blank" rel="noopener">
   <img class="media" src={illustration} alt="" />
   <div class="content">
     <p class="hint">
