@@ -1,16 +1,17 @@
 <script lang="ts">
   import type { DisplayedCard } from "../api.js";
   import { buildBadge, formatCommitment, formatPrice, formatUpdate } from "../cardFormat.js";
-  import { buildContentUrl, buildImageUrl } from "../contentUrl.js";
+  import { buildContentLinkPath, buildImageUrl } from "../contentUrl.js";
+  import { IS_PREVIEW } from "../currentWidget.js";
   import { plainText } from "../text.js";
   import { SITE_URL } from "../siteUrl.js";
   import Icon from "./Icon.svelte";
 
-  let { card, locale }: { card: DisplayedCard; locale: string } = $props();
+  let { card, locale, publicId }: { card: DisplayedCard; locale: string; publicId: string } = $props();
 
   const uid = $props.id();
   const titleId = `card-title-${uid}`;
-  const url = $derived(buildContentUrl(SITE_URL, card, locale));
+  const url = $derived(buildContentLinkPath(publicId, card, locale, IS_PREVIEW));
   const badge = $derived(buildBadge(card, locale));
   const image = $derived(
     card.theme?.imageUrl ? buildImageUrl(SITE_URL, card.theme.imageUrl) : null,

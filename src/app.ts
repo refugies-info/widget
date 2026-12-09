@@ -8,6 +8,8 @@ import type { FilterOptionsRepository } from "./modules/filterOptions/filterOpti
 import { createWidgetRateLimit } from "./modules/rateLimit/widgetRateLimit.js";
 import { createResponseCache, type ResponseCache } from "./modules/responseCache/responseCache.js";
 import type { KeywordSearch } from "./modules/search/keywordSearch.js";
+import type { UsageEventRepository } from "./modules/usageTracking/usageEvent.repository.js";
+import { createUsageTracker } from "./modules/usageTracking/usageTracker.js";
 import type { WidgetConfigRepository } from "./modules/widgetConfig/widgetConfig.repository.js";
 import { frontRoutes } from "./routes/front.js";
 import { healthRoutes } from "./routes/health.js";
@@ -21,10 +23,16 @@ export interface AppDependencies {
   filterOptionsRepository: FilterOptionsRepository;
   redis?: Redis;
   responseCache?: ResponseCache;
+  usageEventRepository?: UsageEventRepository;
 }
 
 type AppConfig = Pick<Config, "LOG_LEVEL"> &
-  Partial<Pick<Config, "EDITOR_ORIGINS" | "RATE_LIMIT_WIDGET_PER_MINUTE">> & {
+  Partial<
+    Pick<
+      Config,
+      "EDITOR_ORIGINS" | "RATE_LIMIT_WIDGET_PER_MINUTE" | "VITE_SITE_URL" | "TRACKING_ENABLED"
+    >
+  > & {
     frontDirectory?: string;
   };
 
@@ -38,6 +46,7 @@ export const buildApp = (
     filterOptionsRepository,
     redis,
     responseCache = createResponseCache(),
+    usageEventRepository,
   }: AppDependencies,
 ): FastifyInstance => {
   const app = Fastify({ logger: { level: config.LOG_LEVEL } });
@@ -57,6 +66,12 @@ export const buildApp = (
       filterOptionsRepository,
       limitWidget,
       responseCache,
+      trackUsage: createUsageTracker({
+        repository: usageEventRepository,
+        enabled: config.TRACKING_ENABLED ?? true,
+        log: app.log,
+      }),
+      siteUrl: config.VITE_SITE_URL ?? "https://refugies.info",
     });
     if (config.frontDirectory) {
       routes.register(frontRoutes, {

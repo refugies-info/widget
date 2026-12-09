@@ -134,8 +134,8 @@ The Cloud Build trigger of each environment runs [`cloudbuild.yaml`](cloudbuild.
 | Substitution | Description |
 |---|---|
 | `_ENV` | `staging` or `production` (name of the Cloud Run service) |
-| `_SITE_URL` | Site of the environment, given to the front as `VITE_SITE_URL` |
-| `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (one user per environment: read-only, plus `update` on the `widget_config` collection for the traffic) |
+| `_SITE_URL` | Site of the environment, `VITE_SITE_URL` of the front build and of the backend (target of the content links) |
+| `_MONGODB_VAR` | Secret Manager secret holding the `MONGODB_URI` (one user per environment: read-only, plus `update` on the `widget_config` collection for the traffic, and `insert` + `update` on `widget_events` for the usage counters) |
 | `_ALGOLIA_INDEX_VAR` | Secret holding the Algolia index of the environment: the one of the site, `REACT_APP_ALGOLIA_INDEX_STG` or `REACT_APP_ALGOLIA_INDEX_PROD` |
 | `_EDITOR_ORIGINS` | Origin of the editor (`EDITOR_ORIGINS` of the service), e.g. `https://bomo.refugies.info`. Set it here, not on the service: `--set-env-vars` replaces the variables of the service at every deploy |
 | `_REDIS_URI_VAR` | Secret holding `REDIS_URI`, optional. The service account needs the accessor role on it, and `_VPC_CONNECTOR` must reach Redis |

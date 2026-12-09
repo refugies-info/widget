@@ -108,7 +108,7 @@
       {:else}
         <ul class="grid">
           {#each data.items as card (card.id)}
-            <li><DispositifCard {card} {locale} /></li>
+            <li><DispositifCard {card} {locale} {publicId} /></li>
           {/each}
         </ul>
         {#if data.pageCount > 1}

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { buildContentUrl, CONTENT_TYPES } from "../modules/contentLink/contentUrl.js";
 import type { DispositifRepository } from "../modules/dispositif/dispositif.repository.js";
 import {
   pickEnabledVisitorFilters,
@@ -11,6 +12,9 @@ import { findFilterOptions } from "../modules/filterOptions/filterOptions.servic
 import type { WidgetRateLimit } from "../modules/rateLimit/widgetRateLimit.js";
 import type { ResponseCache } from "../modules/responseCache/responseCache.js";
 import type { KeywordSearch } from "../modules/search/keywordSearch.js";
+import { USAGE_EVENTS } from "../modules/usageTracking/usageEvents.constants.js";
+import { listRequestEvents } from "../modules/usageTracking/usageEvents.js";
+import type { TrackUsage } from "../modules/usageTracking/usageTracker.js";
 import { findActiveWidgetConfig } from "../modules/widgetConfig/findActiveWidgetConfig.js";
 import { shouldRecordTraffic } from "../modules/widgetConfig/traffic.js";
 import { toPublicWidgetConfig } from "../modules/widgetConfig/widgetConfig.presenter.js";
@@ -25,13 +29,22 @@ const localeSchema = z
   .default("fr");
 
 const previewQuerySchema = z.object({ preview: z.literal("1") });
+const previewFlag = z.literal("1").optional();
 
 const filterOptionsQuerySchema = z.object({ locale: localeSchema });
 
 const dispositifsQuerySchema = visitorFiltersQuerySchema.extend({
   page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
   locale: localeSchema,
+  preview: previewFlag,
 });
+
+const contentParamsSchema = z.object({
+  typeContenu: z.enum(CONTENT_TYPES),
+  id: z.string().regex(/^[0-9a-f]{24}$/i),
+});
+
+const contentQuerySchema = z.object({ locale: localeSchema, preview: previewFlag });
 
 export const widgetRoutes: FastifyPluginAsync<{
   widgetConfigRepository: WidgetConfigRepository;
@@ -40,6 +53,8 @@ export const widgetRoutes: FastifyPluginAsync<{
   filterOptionsRepository: FilterOptionsRepository;
   limitWidget: WidgetRateLimit;
   responseCache: ResponseCache;
+  trackUsage: TrackUsage;
+  siteUrl: string;
 }> = async (
   app,
   {
@@ -49,6 +64,8 @@ export const widgetRoutes: FastifyPluginAsync<{
     filterOptionsRepository,
     limitWidget,
     responseCache,
+    trackUsage,
+    siteUrl,
   },
 ) => {
   const findActiveWidget = (params: unknown) =>
@@ -90,6 +107,9 @@ export const widgetRoutes: FastifyPluginAsync<{
 
     const isPreview = previewQuerySchema.safeParse(request.query).success;
     const now = new Date();
+    if (!isPreview) {
+      trackUsage(config.publicId, [{ event: USAGE_EVENTS.VIEW, value: config.type }]);
+    }
     if (!isPreview && shouldRecordTraffic(config.lastTrafficAt, now)) {
       await widgetConfigRepository
         .recordTraffic(config.publicId, now)
@@ -108,8 +128,18 @@ export const widgetRoutes: FastifyPluginAsync<{
     const query = dispositifsQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: "Bad Request" });
 
-    const { page, locale, ...visitorQuery } = query.data;
-    const { keyword, filters } = pickEnabledVisitorFilters(config, visitorQuery);
+    const { page, locale, preview, ...visitorQuery } = query.data;
+    const visitorFilters = pickEnabledVisitorFilters(config, visitorQuery);
+    const { keyword, filters } = visitorFilters;
+    // Counted before the cache: an answer from the cache is still an action of the visitor
+    if (!preview) {
+      trackUsage(
+        config.publicId,
+        config.type === "list"
+          ? listRequestEvents(page, visitorFilters)
+          : [{ event: USAGE_EVENTS.THUMBNAIL_LANGUAGE, value: locale }],
+      );
+    }
     return loadWithinWidgetLimit(
       request,
       reply,
@@ -138,6 +168,27 @@ export const widgetRoutes: FastifyPluginAsync<{
     const { locale } = query.data;
     return loadWithinWidgetLimit(request, reply, config, ["filters", locale], () =>
       findFilterOptions(config, locale, filterOptionsRepository),
+    );
+  });
+
+  app.get("/widgets/:publicId/contents/:typeContenu/:id", async (request, reply) => {
+    const config = await findActiveWidget(request.params);
+    if (!config) return reply.code(404).send({ error: "Not Found" });
+
+    const params = contentParamsSchema.safeParse(request.params);
+    const query = contentQuerySchema.safeParse(request.query);
+    if (!params.success || !query.success) return reply.code(400).send({ error: "Bad Request" });
+
+    const { typeContenu, id } = params.data;
+    const { locale, preview } = query.data;
+    const decision = await limitWidget(request);
+    if (!preview && decision.allowed) {
+      trackUsage(config.publicId, [{ event: USAGE_EVENTS.CONTENT_CLICK, value: id.toLowerCase() }]);
+    }
+
+    return reply.redirect(
+      buildContentUrl(siteUrl, { publicId: config.publicId, typeContenu, id, locale }),
+      302,
     );
   });
 };

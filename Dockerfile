@@ -34,6 +34,9 @@ FROM base AS dependencies
 FROM node:24.14.0-alpine AS runner
 
   ENV NODE_ENV=production
+  # Also read by the backend: the content links redirect to this site
+  ARG VITE_SITE_URL
+  ENV VITE_SITE_URL=$VITE_SITE_URL
   WORKDIR /app
 
   COPY --from=dependencies /app/node_modules ./node_modules

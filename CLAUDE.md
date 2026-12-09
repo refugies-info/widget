@@ -11,9 +11,15 @@ Backend (Fastify) and front (Svelte) serving the embeddable widgets of refugies.
 
 ## Scope and source of truth
 
-- This service reads `widget_config`, `dispositifs`, `themes` and `structures`. Its **only write** is the traffic of a widget (`lastTrafficAt` and `activeSinceAt` in `widget_config`, see `modules/widgetConfig/traffic.ts`): never write anything else. Widget configs are written by the editor (`playground` repo) through the `karfur` API (`/api/webhook/widget-config/*`, model `WidgetConfig` in `@refugies-info/mongo`).
+- This service reads `widget_config`, `dispositifs`, `themes` and `structures`. Its **only writes** are the traffic of a widget (`lastTrafficAt` and `activeSinceAt` in `widget_config`, see `modules/widgetConfig/traffic.ts`) and the anonymous usage counters in `widget_events` (see `modules/usageTracking/`): never write anything else. Widget configs are written by the editor (`playground` repo) through the `karfur` API (`/api/webhook/widget-config/*`, model `WidgetConfig` in `@refugies-info/mongo`).
 - The schema declared here is a minimal copy of `WidgetConfig` and `karfur` stays the source of truth. When the model changes there, update the schema here (the sample document in `widgetConfig.test.ts` mirrors a real one and is validated against it, so update both).
 - A widget is identified by its `publicId` (random UUID, unique index). Never expose the Mongo `_id`.
+
+## Usage tracking
+
+- Usage is counted on the server only, in the handlers the iframe already calls: no tracking request, script or cookie in the front.
+- Every event is declared once in `USAGE_EVENTS` (`modules/usageTracking/usageEvents.constants.ts`) with an `enabled` flag; count one with `trackUsage(publicId, [{ event: USAGE_EVENTS.X, value }])`, never with a raw string, never in preview. `TRACKING_ENABLED=false` stops them all.
+- Store only bounded, non-personal values (validated ids, enum values, normalized keywords without digits or `@`), never an IP, user agent or visitor id.
 
 ## Security rules
 

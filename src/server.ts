@@ -6,6 +6,7 @@ import { connectDatabase } from "./db.js";
 import { createDispositifRepository } from "./modules/dispositif/dispositif.repository.js";
 import { createFilterOptionsRepository } from "./modules/filterOptions/filterOptions.repository.js";
 import { createKeywordSearch } from "./modules/search/keywordSearch.js";
+import { createUsageEventRepository } from "./modules/usageTracking/usageEvent.repository.js";
 import { createWidgetConfigRepository } from "./modules/widgetConfig/widgetConfig.repository.js";
 
 const config = loadConfig();
@@ -28,6 +29,7 @@ const app = buildApp(
     keywordSearch: createKeywordSearch(config),
     filterOptionsRepository: createFilterOptionsRepository(database.db),
     redis,
+    usageEventRepository: createUsageEventRepository(database.db),
   },
 );
 
