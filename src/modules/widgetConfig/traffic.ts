@@ -11,6 +11,10 @@ const before = (now: Date, delay: number) => new Date(now.getTime() - delay);
 export const shouldRecordTraffic = (lastTrafficAt: Date | null | undefined, now: Date) =>
   !lastTrafficAt || lastTrafficAt <= before(now, TRAFFIC_WRITE_INTERVAL_MS);
 
+/** Same rule as the `activeSinceAt` restart in `buildTrafficUpdate` */
+export const startsActivityPeriod = (previousTrafficAt: Date | null | undefined, now: Date) =>
+  !previousTrafficAt || previousTrafficAt <= before(now, INACTIVITY_DELAY_MS);
+
 export const buildTrafficUpdate = (publicId: string, now: Date) => ({
   // Checked again by the database, for the visits handled at the same time
   filter: {
