@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { buildTrafficUpdate } from "./traffic.js";
+import { buildTrafficUpdate, startsActivityPeriod } from "./traffic.js";
 import { type WidgetConfig, widgetConfigSchema } from "./widgetConfig.schema.js";
 
 export interface WidgetConfigRepository {
@@ -14,6 +14,17 @@ export const createWidgetConfigRepository = (db: Db): WidgetConfigRepository => 
   },
   recordTraffic: async (publicId, now) => {
     const { filter, update } = buildTrafficUpdate(publicId, now);
-    await db.collection("widget_config").updateOne(filter, update);
+    const previous = await db.collection("widget_config").findOneAndUpdate(filter, update, {
+      returnDocument: "before",
+      projection: { lastTrafficAt: 1 },
+    });
+    if (!previous || !startsActivityPeriod(previous.lastTrafficAt, now)) return;
+
+    await db.collection("widget_activity_logs").insertOne({
+      widgetId: previous._id,
+      action: "traffic_detected",
+      payload: previous.lastTrafficAt ? { previousTrafficAt: previous.lastTrafficAt } : {},
+      createdAt: now,
+    });
   },
 });
